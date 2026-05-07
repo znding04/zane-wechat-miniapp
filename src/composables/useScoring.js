@@ -84,9 +84,39 @@ function computeRawScores(friends, hangouts, freqMode, customDurations) {
  *
  * Linear mode: skips the log transform and uses raw scores directly with
  * range normalization.
+ *
+ * Rank mode: sorts by value ascending and assigns 0-100 based on position.
+ * The person with the highest value gets 100.
  */
 function normalizeScores(rawScores, scaleMode) {
-  const useLog = scaleMode !== 'linear'
+  const useLog = scaleMode === 'log'
+  const useRank = scaleMode === 'rank'
+
+  if (useRank) {
+    // Rank normalization: sort by raw value, assign 0-100 based on position
+    // Clone to avoid mutating original
+    const byQ = rawScores.map(s => ({ ...s })).sort((a, b) => a.rawQ - b.rawQ)
+    const byY = rawScores.map(s => ({ ...s })).sort((a, b) => a.rawY - b.rawY)
+    const n = rawScores.length
+
+    // Map from friend id -> rank percentile (0-100)
+    const rankQ = {}
+    byQ.forEach((s, i) => {
+      // Person with most hangouts gets 100 (highest rank)
+      rankQ[s.friend.id] = n > 1 ? Math.round((i / (n - 1)) * 100) : 100
+    })
+    const rankY = {}
+    byY.forEach((s, i) => {
+      // Person with highest quality gets 100 (highest rank)
+      rankY[s.friend.id] = n > 1 ? Math.round((i / (n - 1)) * 100) : 100
+    })
+
+    return rawScores.map(({ friend, rawQ, rawY }) => {
+      const quantity = rankQ[friend.id] ?? 0
+      const quality = rankY[friend.id] ?? 0
+      return { friend, quantity, quality, gap: quality - quantity, rawQ, rawY }
+    })
+  }
 
   const valQ = rawScores.map(s => s.rawQ > 0 ? (useLog ? Math.log(1 + s.rawQ) : s.rawQ) : 0)
   const valY = rawScores.map(s => s.rawY > 0 ? (useLog ? Math.log(1 + s.rawY) : s.rawY) : 0)
@@ -109,7 +139,7 @@ function normalizeScores(rawScores, scaleMode) {
     // 0 is reserved for friends with NO hangouts at all.
     const quantity = vq > 0 ? (rangeQ > 0 ? Math.max(1, Math.round(((vq - minQ) / rangeQ) * 100)) : 50) : 0
     const quality = vy > 0 ? (rangeY > 0 ? Math.max(1, Math.round(((vy - minY) / rangeY) * 100)) : 50) : 0
-    return { friend, quantity, quality, gap: quality - quantity }
+    return { friend, quantity, quality, gap: quality - quantity, rawQ, rawY }
   })
 }
 

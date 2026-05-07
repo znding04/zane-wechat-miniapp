@@ -5,7 +5,8 @@ const KEY = 'wtpw_scale_mode'
 function load() {
   try {
     const raw = localStorage.getItem(KEY)
-    return raw === 'linear' ? 'linear' : 'log'
+    if (raw === 'linear' || raw === 'log' || raw === 'rank') return raw
+    return 'log'
   } catch {
     return 'log'
   }
@@ -19,8 +20,14 @@ watch(scaleMode, (v) => {
 
 export function useScaleMode() {
   function toggleScaleMode() {
-    scaleMode.value = scaleMode.value === 'log' ? 'linear' : 'log'
+    scaleMode.value = scaleMode.value === 'log' ? 'linear' : scaleMode.value === 'linear' ? 'rank' : 'log'
   }
 
-  return { scaleMode, toggleScaleMode }
+  function setScaleMode(mode) {
+    if (mode === 'linear' || mode === 'log' || mode === 'rank') {
+      scaleMode.value = mode
+    }
+  }
+
+  return { scaleMode, toggleScaleMode, setScaleMode }
 }

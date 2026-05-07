@@ -24,11 +24,12 @@ const emit = defineEmits(['select'])
 const { gapThreshold, MIN, MAX } = useGapThreshold()
 const { mode } = useViewMode()
 const { freqMode } = useFrequencyMode()
-const { scaleMode, toggleScaleMode } = useScaleMode()
+const { scaleMode, toggleScaleMode, setScaleMode } = useScaleMode()
 
 const xAxisLabel = computed(() => {
-  if (props.activityMode) return t('scatter.xAxisTotalHours')
-  return freqMode.value === 'permonth' ? t('scatter.xAxisPerMonth') : t('scatter.xAxisLifetime')
+  if (props.activityMode) return scaleMode.value === 'rank' ? t('scatter.xAxisTotalHours') + ' (0-100)' : t('scatter.xAxisTotalHours')
+  const base = freqMode.value === 'permonth' ? t('scatter.xAxisPerMonth') : t('scatter.xAxisLifetime')
+  return scaleMode.value === 'rank' ? base + ' (0-100)' : base
 })
 
 function toggleFreqMode() {
@@ -85,6 +86,8 @@ function handleDotClick(s) {
     totalHours: s.totalHours,
     x: x(s.quantity),
     y: y(s.quality),
+    rawQ: s.rawQ,
+    rawY: s.rawY,
   }
 }
 
@@ -141,7 +144,7 @@ function gapToneClass(gap) {
       <g :class="activityMode ? 'select-none' : 'cursor-pointer select-none'" @click="activityMode ? null : toggleFreqMode()">
         <text :x="size / 2" :y="size - 4" text-anchor="middle" font-size="10" :fill="activityMode ? '#78716c' : '#0ea5e9'" font-weight="500">{{ xAxisLabel }}{{ activityMode ? ' →' : ' ⇄ →' }}</text>
       </g>
-      <text :x="10" :y="size / 2" text-anchor="middle" font-size="10" fill="#78716c" :transform="`rotate(-90, 10, ${size / 2})`">{{ t('scatter.yAxis') }}</text>
+      <text :x="10" :y="size / 2" text-anchor="middle" font-size="10" fill="#78716c" :transform="`rotate(-90, 10, ${size / 2})`">{{ scaleMode === 'rank' ? t('scatter.yAxis') + ' (0-100)' : t('scatter.yAxis') }}</text>
 
       <!-- Directional annotations: top = high quality "hang with more", bottom = low quality "hang with less" -->
       <text :x="size / 2" :y="padding + 18" text-anchor="middle" font-size="11" fill="#a8a29e" font-style="italic">→ {{ t('scatter.hangMore') }}</text>
@@ -185,7 +188,7 @@ function gapToneClass(gap) {
           stroke="white"
           stroke-width="1"
         />
-        <title>{{ activityMode ? s.label : s.friend.name }} ({{ activityMode ? `${s.count || '?'}x, ${s.totalHours || '?'} hrs` : `${t('scatter.tooltipFreq')}: ${Math.round(s.quantity)}` }}, {{ t('scatter.tooltipQual') }}: {{ Math.round(s.quality) }})</title>
+        <title>{{ activityMode ? s.label : s.friend.name }} ({{ activityMode ? `${s.count || '?'}x, ${s.totalHours || '?'} hrs` : `${t('scatter.tooltipFreq')}: ${Math.round(s.quantity)} (raw: ${s.rawQ != null ? (s.rawQ.toFixed ? s.rawQ.toFixed(1) : s.rawQ) : '?'})` }}, {{ t('scatter.tooltipQual') }}: {{ Math.round(s.quality) }} (raw: {{ s.rawY != null ? (s.rawY.toFixed ? s.rawY.toFixed(1) : s.rawY) : '?' }}))</title>
       </g>
     </svg>
 
@@ -213,16 +216,22 @@ function gapToneClass(gap) {
         <div class="flex gap-1">
           <button
             type="button"
-            @click="scaleMode = 'log'"
+            @click="setScaleMode('log')"
             class="px-2.5 py-0.5 rounded-full text-[11px] border-none cursor-pointer transition-colors touch-manipulation"
             :class="scaleMode === 'log' ? 'bg-stone-900 text-white' : 'bg-stone-100 text-stone-500'"
           >Log</button>
           <button
             type="button"
-            @click="scaleMode = 'linear'"
+            @click="setScaleMode('linear')"
             class="px-2.5 py-0.5 rounded-full text-[11px] border-none cursor-pointer transition-colors touch-manipulation"
             :class="scaleMode === 'linear' ? 'bg-stone-900 text-white' : 'bg-stone-100 text-stone-500'"
           >Linear</button>
+          <button
+            type="button"
+            @click="setScaleMode('rank')"
+            class="px-2.5 py-0.5 rounded-full text-[11px] border-none cursor-pointer transition-colors touch-manipulation"
+            :class="scaleMode === 'rank' ? 'bg-stone-900 text-white' : 'bg-stone-100 text-stone-500'"
+          >Rank</button>
         </div>
       </div>
       <div>
@@ -279,8 +288,16 @@ function gapToneClass(gap) {
 
       <div class="text-[11px] text-stone-500 space-y-0.5">
         <div v-if="activityMode && popup.totalHours != null">{{ popup.count }} hangouts, {{ popup.totalHours }} hrs</div>
-        <div v-else>{{ t('scatter.tooltipFreq') }}: {{ Math.round(popup.quantity) }}</div>
-        <div>{{ t('scatter.tooltipQual') }}: {{ Math.round(popup.quality) }}</div>
+        <div v-else>
+          <span class="text-stone-400">{{ t('scatter.tooltipFreq') }}:</span> 
+          {{ Math.round(popup.quantity) }}
+          <span v-if="popup.rawQ != null" class="text-stone-400">(raw: {{ popup.rawQ.toFixed ? popup.rawQ.toFixed(1) : popup.rawQ }})</span>
+        </div>
+        <div>
+          <span class="text-stone-400">{{ t('scatter.tooltipQual') }}:</span> 
+          {{ Math.round(popup.quality) }}
+          <span v-if="popup.rawY != null" class="text-stone-400">(raw: {{ popup.rawY.toFixed ? popup.rawY.toFixed(1) : popup.rawY }})</span>
+        </div>
       </div>
     </div>
 
